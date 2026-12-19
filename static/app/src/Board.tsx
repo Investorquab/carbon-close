@@ -205,6 +205,15 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const [teams, setTeams] = useState<{ id: string; name: string; members: { name: string }[] }[]>([]);
+  const [teamId, setTeamId] = useState('');
+  useEffect(() => { if (isLead) call<{ teams: typeof teams }>('teams').then((r) => setTeams(r.teams)).catch(() => setTeams([])); }, [isLead]);
+  useEffect(() => { setTeamId(fig.teamId ?? ''); }, [fig.id, fig.teamId]);
+  const route = async () => {
+    setBusy(true); setMsg(null);
+    try { await call('route', { figureId: fig.id, teamId }); setMsg({ kind: 'success', text: 'Routed. The work item is reassigned.' }); await onChange(); }
+    catch (e) { setMsg({ kind: 'error', text: (e as Error).message }); } finally { setBusy(false); }
+  };
   useEffect(() => { setLog(null); setMsg(null); call<LogEvent[]>('log', { figureId: fig.id }).then(setLog).catch(() => setLog([])); }, [fig.id, fig.status]);
 
   const act = async (name: 'accept' | 'sendBack') => {
@@ -240,6 +249,15 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
         <Banner key={p.id} kind="info">Suggested by {p.by === 'agent' ? 'the Rovo agent' : 'the lead'}: {num(p.value, 2)} {p.unit}. {p.note} Waiting for the owner.</Banner>
       ))}
       {msg && <Banner kind={msg.kind}>{msg.text}</Banner>}
+      {isLead && fig.status !== 'accepted' && teams.length > 0 && (
+        <div className="actions">
+          <select aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+            <option value="">Choose a team…</option>
+            {teams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.members.length})</option>)}
+          </select>
+          <Button disabled={busy || !teamId || teamId === fig.teamId} onClick={route}>{fig.teamId ? 'Reroute' : 'Route'}</Button>
+        </div>
+      )}
       {isLead && fig.status !== 'requested' && (
         <div className="actions">
           {fig.status !== 'accepted' && <Button kind="primary" disabled={busy || fig.status !== 'submitted'} onClick={() => act('accept')}>Accept</Button>}
