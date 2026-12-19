@@ -60,6 +60,7 @@ const k = {
   fig: (closeId: string, id: string) => `fig:${closeId}:${id}`,
   figs: (closeId: string) => `fig:${closeId}:`,
   figIndex: (id: string) => `figidx:${id}`,
+  issue: (key: string) => `issue:${key}`,
   log: (figureId: string, at: string, id: string) => `log:${figureId}:${at}:${id}`,
   logs: (figureId: string) => `log:${figureId}:`,
   feedback: (id: string) => `fb:${id}`,
@@ -102,13 +103,9 @@ export class CloseService {
   }
 
   async figureByIssue(issueKey: string): Promise<Figure | null> {
-    const closes = await this.listCloses();
-    for (const c of closes) {
-      const figs = await this.store.list<Figure>(k.figs(c.id));
-      const hit = figs.find((f) => f.issueKey === issueKey);
-      if (hit) return hit;
-    }
-    return null;
+    const id = await this.store.get<string>(k.issue(issueKey));
+    if (!id) return null;
+    return this.getFigure(id).catch(() => null);
   }
 
   async log(figureId: string): Promise<LogEvent[]> {
@@ -135,6 +132,7 @@ export class CloseService {
       projectKey: input.projectKey,
       factorSetVersion: FACTOR_SET_VERSION,
       createdBy: actor.name,
+      leadAccountId: actor.accountId,
       createdAt: now,
       sample: !!opts.sample,
       organisation: opts.sample ? SAMPLE_COMPANY : undefined,
@@ -210,15 +208,16 @@ export class CloseService {
     const close = await this.store.get<Close>(k.close(closeId));
     if (!close) return 0;
     if (opts.sampleOnly && !close.sample) throw new UserError('Only sample closes can be removed here.');
+    if (close.leadAccountId !== actor.accountId) throw new UserError(`Only the close lead (${close.createdBy}) can remove this close.`);
     const figs = await this.store.list<Figure>(k.figs(closeId));
     for (const f of figs) {
       if (this.jira && f.issueKey && f.sample) await this.jira.deleteWorkItem(f.issueKey).catch(() => undefined);
       for (const e of await this.log(f.id)) await this.store.delete(k.log(f.id, e.at, e.id));
       await this.store.delete(k.fig(closeId, f.id));
       await this.store.delete(k.figIndex(f.id));
+      if (f.issueKey) await this.store.delete(k.issue(f.issueKey));
     }
     await this.store.delete(k.close(closeId));
-    void actor;
     return figs.length;
   }
 
@@ -281,6 +280,7 @@ export class CloseService {
 
   async accept(figureId: string, actor: Actor): Promise<Figure> {
     const fig = await this.getFigure(figureId);
+    await this.requireLead(fig.closeId, actor);
     if (fig.status === 'accepted') return fig;
     if (fig.status !== 'submitted') throw new UserError(fig.status === 'flagged' ? 'This figure has an open flag. The owner must correct it or give a reason first.' : 'Nothing has been submitted yet.');
     if (fig.proposals.some((p) => p.state === 'open')) throw new UserError('There is an open suggested correction. The owner must approve or decline it first.');
@@ -295,6 +295,7 @@ export class CloseService {
 
   async sendBack(figureId: string, note: string, actor: Actor): Promise<Figure> {
     const fig = await this.getFigure(figureId);
+    await this.requireLead(fig.closeId, actor);
     if (!note.trim()) throw new UserError('Tell the owner what to change.');
     fig.status = 'requested';
     fig.acceptedAt = undefined;
@@ -422,9 +423,20 @@ export class CloseService {
 
   // ---------- internals ----------
 
+  private async requireLead(closeId: string, actor: Actor) {
+    const close = await this.store.get<Close>(k.close(closeId));
+    if (close && close.leadAccountId !== actor.accountId) throw new UserError(`Only the close lead (${close.createdBy}) can accept figures or send them back.`);
+  }
+
+  async isLead(closeId: string, accountId: string): Promise<boolean> {
+    const close = await this.store.get<Close>(k.close(closeId));
+    return !!close && close.leadAccountId === accountId;
+  }
+
   private async saveFigure(f: Figure) {
     await this.store.set(k.fig(f.closeId, f.id), f);
     await this.store.set(k.figIndex(f.id), f.closeId);
+    if (f.issueKey) await this.store.set(k.issue(f.issueKey), f.id);
   }
 
   private async addLog(f: Figure, actor: Actor, type: LogEvent['type'], detail: string) {

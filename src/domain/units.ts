@@ -3,7 +3,7 @@ export type BaseUnit = 'L' | 'm3' | 'kWh' | 'kg' | 'km' | 'pkm';
 
 interface UnitDef { base: BaseUnit; toBase: number; label: string }
 
-const UNITS: Record<string, UnitDef> = {
+export const UNITS: Record<string, UnitDef> = {
   L: { base: 'L', toBase: 1, label: 'litres' },
   kL: { base: 'L', toBase: 1000, label: 'kilolitres' },
   m3: { base: 'm3', toBase: 1, label: 'cubic metres' },

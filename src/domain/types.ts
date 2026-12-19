@@ -59,6 +59,8 @@ export interface Close {
   projectKey?: string;
   factorSetVersion: string;
   createdBy: string;
+  /** The close lead: the only person who can accept figures and send them back. */
+  leadAccountId: string;
   createdAt: string;
   sample: boolean;
   organisation?: string;

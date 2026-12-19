@@ -98,3 +98,23 @@ describe('CloseService', () => {
     expect(fb.issueKey).toBe('CC-1');
   });
 });
+
+describe('issue lookup', () => {
+  it('finds the figure behind a work item', async () => {
+    const v = await start();
+    const f = v.figures[3]!;
+    expect((await svc.figureByIssue(f.issueKey!))!.id).toBe(f.id);
+    expect(await svc.figureByIssue('NOPE-1')).toBeNull();
+  });
+});
+
+describe('lead rules', () => {
+  it('only the lead accepts', async () => {
+    const v = await start();
+    const f = v.figures[1]!;
+    const owner = { accountId: f.ownerAccountId!, name: f.ownerName! };
+    await svc.submit(f.id, { value: 90_000, unit: 'kWh', evidence: [{ name: 'b.pdf' }] }, owner);
+    await expect(svc.accept(f.id, owner)).rejects.toThrow(/Only the close lead/);
+    expect((await svc.accept(f.id, lead)).status).toBe('accepted');
+  });
+});

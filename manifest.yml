@@ -1,0 +1,158 @@
+modules:
+  jira:globalPage:
+    - key: carbon-close-board
+      resource: app
+      resolver:
+        function: resolver
+      title: Carbon Close
+      icon: resource:app;icon.svg
+  jira:issuePanel:
+    - key: carbon-close-figure
+      resource: app
+      resolver:
+        function: resolver
+      title: Carbon Close figure
+      icon: resource:app;icon.svg
+  rovo:agent:
+    - key: carbon-close-agent
+      name: Carbon Close
+      description: Answers questions about this year's carbon close and suggests corrections that the figure's owner approves.
+      icon: resource:app;icon.svg
+      prompt: resource:prompts;agent.md
+      conversationStarters:
+        - What is still missing for Scope 1?
+        - Why is this figure flagged?
+        - How far along is the close?
+      actions:
+        - close-status
+        - list-missing
+        - explain-figure
+        - suggest-correction
+        - report-wrong-answer
+  rovo:mcp:
+    - key: carbon-close-mcp
+      name: Carbon Close
+      tools:
+        - close-status
+        - list-missing
+        - explain-figure
+        - suggest-correction
+  action:
+    - key: close-status
+      name: Close status
+      function: closeStatus
+      actionVerb: GET
+      description: Get the progress and accepted emissions (tonnes CO2e by scope) of a carbon close. Use when someone asks how far along the close is or what the totals are.
+      inputs:
+        closeName:
+          title: Close name
+          type: string
+          required: false
+          description: Name of the close, for example FY2026. Leave empty for the latest close.
+    - key: list-missing
+      name: List missing figures
+      function: listMissing
+      actionVerb: GET
+      description: List the figures in a carbon close that are not accepted yet, with the owning team, the owner, the status, the work item key and open flags. Use when someone asks what is missing, late or blocked.
+      inputs:
+        closeName:
+          title: Close name
+          type: string
+          required: false
+          description: Name of the close. Leave empty for the latest close.
+        scope:
+          title: Scope
+          type: integer
+          required: false
+          description: 1, 2 or 3 to list only that GHG scope. Leave empty for all.
+    - key: explain-figure
+      name: Explain a figure
+      function: explainFigure
+      actionVerb: GET
+      description: Explain one Carbon Close figure from its Jira work item key, giving its value, last year, the change, the emission factor and citation, evidence, flags and the full change log. Use when someone asks why a figure is flagged or how a number was calculated.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key of the figure, for example CC-12. Leave empty when the user is viewing the work item.
+    - key: suggest-correction
+      name: Suggest a correction
+      function: suggestCorrection
+      actionVerb: CREATE
+      description: Suggest a corrected value for a Carbon Close figure. This never changes the figure; it adds a suggestion that the figure's owner must approve or decline, and the decision is logged. Use only after explaining why the current value looks wrong.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key of the figure. Leave empty when the user is viewing the work item.
+        value:
+          title: Suggested value
+          type: number
+          required: true
+          description: The corrected value.
+        unit:
+          title: Unit
+          type: string
+          required: true
+          description: The unit of the suggested value, for example kWh, MWh, L, m3, kg, km or pkm.
+        reason:
+          title: Reason
+          type: string
+          required: true
+          description: One sentence on why the current value looks wrong.
+    - key: report-wrong-answer
+      name: Report a wrong answer
+      function: reportWrongAnswer
+      actionVerb: CREATE
+      description: Record that an answer you gave was wrong, when the user says so, and open a Jira task for the close lead to review.
+      inputs:
+        question:
+          title: Question
+          type: string
+          required: true
+          description: The user's question.
+        answer:
+          title: Answer
+          type: string
+          required: true
+          description: The answer that was wrong.
+        comment:
+          title: Comment
+          type: string
+          required: false
+          description: What the user says was wrong.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: closeStatus
+      handler: index.closeStatus
+    - key: listMissing
+      handler: index.listMissing
+    - key: explainFigure
+      handler: index.explainFigure
+    - key: suggestCorrection
+      handler: index.suggestCorrection
+    - key: reportWrongAnswer
+      handler: index.reportWrongAnswer
+resources:
+  - key: app
+    path: static/app/build
+  - key: prompts
+    path: prompts
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+  content:
+    styles:
+      - unsafe-inline
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/placeholder
