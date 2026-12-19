@@ -26,6 +26,16 @@ modules:
     - key: carbon-close-reminders
       function: remindOwners
       interval: week
+  jira:issueContext:
+    - key: carbon-close-context
+      resource: app
+      resolver:
+        function: resolver
+      title: Carbon Close
+      label: Carbon Close figure
+      icon: resource:app;icon.svg
+      displayConditions:
+        jiraExpression: "issue.labels.includes('carbon-close')"
   rovo:agent:
     - key: carbon-close-agent
       name: Carbon Close

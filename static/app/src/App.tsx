@@ -10,7 +10,7 @@ export default function App() {
     view.getContext().then((c: { moduleKey?: string }) => setMod(c.moduleKey ?? 'carbon-close-board')).catch(() => setMod('carbon-close-board'));
   }, []);
   if (!mod) return <div className="pad muted">Loading…</div>;
-  if (mod === 'carbon-close-figure') return <Panel />;
+  if (mod === 'carbon-close-figure' || mod === 'carbon-close-context') return <Panel />;
   if (mod === 'carbon-close-report') return <Macro />;
   return <Board />;
 }
