@@ -37,23 +37,24 @@ export class TeamworkGraphTeams implements TeamsPort {
     if (cached && Date.now() - cached.at < 10 * 60_000 && cached.teams.length) return { teams: cached.teams, source: 'teamwork-graph' };
     try {
       const teams = new Map<string, Team>();
-      const seenUsers = new Set<string>();
-      const userQueue = [this.accountId];
-      for (let hop = 0; hop < 2 && userQueue.length; hop++) {
-        const users = userQueue.splice(0, 15);
-        for (const accountId of users) {
-          if (seenUsers.has(accountId)) continue;
-          seenUsers.add(accountId);
-          const data = await twg<{ atlassianUserInTeams: Conn<{ id: string; displayName: string }> }>(USER_TEAMS, { userId: `ari:cloud:identity::user/${accountId}` });
-          for (const e of data.atlassianUserInTeams?.edges ?? []) {
-            if (e.node.__typename !== 'AtlassianTeam' || teams.has(e.node.id)) continue;
-            const m = await twg<{ atlassianTeamMembers: Conn<{ accountId: string; name: string }> }>(TEAM_MEMBERS, { teamAri: e.node.id });
-            const members = (m.atlassianTeamMembers?.edges ?? []).filter((x) => x.node.__typename === 'AtlassianUser').map((x) => ({ accountId: x.node.accountId, name: x.node.name }));
-            teams.set(e.node.id, { id: e.node.id, name: e.node.displayName, members });
-            if (hop === 0) for (const mem of members) userQueue.push(mem.accountId);
-          }
-        }
-      }
+      const teamsOf = async (accountId: string) =>
+        ((await twg<{ atlassianUserInTeams: Conn<{ id: string; displayName: string }> }>(USER_TEAMS, { userId: `ari:cloud:identity::user/${accountId}` })).atlassianUserInTeams?.edges ?? [])
+          .filter((e) => e.node.__typename === 'AtlassianTeam')
+          .map((e) => e.node);
+      const addTeams = async (found: { id: string; displayName: string }[]) => {
+        const fresh = found.filter((t) => !teams.has(t.id)).slice(0, 25 - teams.size);
+        for (const t of fresh) teams.set(t.id, { id: t.id, name: t.displayName, members: [] });
+        await Promise.all(fresh.map(async (t) => {
+          const m = await twg<{ atlassianTeamMembers: Conn<{ accountId: string; name: string }> }>(TEAM_MEMBERS, { teamAri: t.id });
+          teams.get(t.id)!.members = (m.atlassianTeamMembers?.edges ?? []).filter((x) => x.node.__typename === 'AtlassianUser').map((x) => ({ accountId: x.node.accountId, name: x.node.name }));
+        }));
+        return fresh;
+      };
+      // Hop 1: my teams. Hop 2: the other teams of my teammates (up to 10 people, in parallel).
+      const mine = await addTeams(await teamsOf(this.accountId));
+      const people = [...new Set(mine.flatMap((t) => teams.get(t.id)!.members.map((m) => m.accountId)))].filter((a) => a !== this.accountId).slice(0, 10);
+      const theirs = (await Promise.all(people.map((a) => teamsOf(a).catch(() => [])))).flat();
+      await addTeams(theirs);
       const list = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name));
       console.log(`Teamwork Graph: ${list.length} teams, ${list.reduce((n, t) => n + t.members.length, 0)} memberships`);
       if (!list.length) return { teams: [], source: 'none', note: 'Teamwork Graph found no teams around you. Create teams in Atlassian Home, or route each figure by hand.' };

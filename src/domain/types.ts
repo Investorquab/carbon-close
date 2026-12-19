@@ -32,6 +32,8 @@ export interface Figure {
   ownerAccountId?: string;
   ownerName?: string;
   issueKey?: string;
+  /** Why the Jira work item could not be created, if it failed. */
+  syncError?: string;
   status: FigureStatus;
   value?: number;
   enteredUnit?: string;

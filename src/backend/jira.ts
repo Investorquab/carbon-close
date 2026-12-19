@@ -77,6 +77,10 @@ export async function me(): Promise<{ accountId: string; name: string }> {
 
 export async function projects(): Promise<{ key: string; name: string }[]> {
   const res = await ok(await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=50&action=create`), 'list projects');
-  const b = (await res.json()) as { values: { key: string; name: string }[] };
-  return b.values.map((p) => ({ key: p.key, name: p.name }));
+  const b = (await res.json()) as { values: { key: string; name: string; projectTypeKey?: string }[] };
+  // Software and business spaces first: service desks add request types that get in the way.
+  const rank = (t?: string) => (t === 'software' ? 0 : t === 'business' ? 1 : 2);
+  return b.values
+    .map((p) => ({ key: p.key, name: p.name, type: p.projectTypeKey }))
+    .sort((a, b) => rank(a.type) - rank(b.type) || a.name.localeCompare(b.name));
 }

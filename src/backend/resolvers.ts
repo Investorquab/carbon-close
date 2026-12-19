@@ -60,7 +60,8 @@ define('startClose', async (p, { service, actor }) =>
 );
 
 define('startSample', async (p, { service, actor }) => service.startSample(actor, str(p.projectKey) || undefined));
-define('removeSample', async (p, { service, actor }) => ({ removed: await service.removeClose(str(p.closeId), actor, { sampleOnly: true }) }));
+define('syncWorkItems', async (p, { service }) => service.syncWorkItems(str(p.closeId), 6));
+define('removeSample', async (p, { service, actor }) => service.removeClose(str(p.closeId), actor, { sampleOnly: true }));
 define('route', async (p, { service, actor }) => service.route(str(p.figureId), str(p.teamId), actor));
 define('accept', async (p, { service, actor }) => service.accept(str(p.figureId), actor));
 define('sendBack', async (p, { service, actor }) => service.sendBack(str(p.figureId), str(p.note), actor));

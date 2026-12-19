@@ -14,7 +14,7 @@ export type { Factor, FactorSource };
 export interface Bootstrap {
   me: { accountId: string; name: string };
   closes: (Close & { isLead: boolean })[];
-  projects: { key: string; name: string }[];
+  projects: { key: string; name: string; type?: string }[];
   templates: { id: string; name: string; description: string; lines: number }[];
   factorSet: { version: string; sources: Record<string, FactorSource>; factors: Factor[] };
 }

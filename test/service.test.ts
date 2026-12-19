@@ -28,8 +28,14 @@ beforeEach(() => {
   svc = new CloseService(store, teamsPort, jira, { now: () => now }, new CounterIds());
 });
 
+async function syncAll(closeId: string) {
+  let r; do { r = await svc.syncWorkItems(closeId, 6); } while (r.remaining > 0);
+  return svc.getClose(closeId);
+}
+
 async function start() {
-  return svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2027-01-31', templateId: 'ghg-s12-travel', projectKey: 'CC', lastYear: { 'diesel-hq': 21_900 } }, lead);
+  const v = await svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2027-01-31', templateId: 'ghg-s12-travel', projectKey: 'CC', lastYear: { 'diesel-hq': 21_900 } }, lead);
+  return syncAll(v.close.id);
 }
 
 describe('CloseService', () => {
@@ -78,8 +84,9 @@ describe('CloseService', () => {
   });
 
   it('sample year plays out with the planted outlier and can be removed', async () => {
-    const v = await svc.startSample(lead, 'CC');
+    const v = await syncAll((await svc.startSample(lead, 'CC')).close.id);
     expect(v.close.sample).toBe(true);
+    expect(jira.done).toHaveLength(9);
     expect(v.totals.counts.accepted).toBe(9);
     expect(v.totals.counts.submitted).toBe(2);
     expect(v.totals.counts.flagged).toBe(1);
@@ -87,8 +94,9 @@ describe('CloseService', () => {
     expect(v.totals.counts.late).toBe(3);
     const missing = await svc.missing(v.close.id, 3);
     expect(missing.length).toBeGreaterThan(0);
-    const n = await svc.removeClose(v.close.id, lead, { sampleOnly: true });
-    expect(n).toBe(15);
+    const first = await svc.removeClose(v.close.id, lead, { sampleOnly: true });
+    expect(first).toEqual({ removed: 8, remaining: 7 });
+    expect(await svc.removeClose(v.close.id, lead, { sampleOnly: true })).toEqual({ removed: 7, remaining: 0 });
     expect(jira.deleted).toHaveLength(15);
     expect(await store.list('')).toEqual([]);
   });
@@ -122,10 +130,27 @@ describe('lead rules', () => {
 describe('reminders', () => {
   it('reminds late figures once a week, never on sample closes', async () => {
     const v = await svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2026-12-15', templateId: 'ghg-s12-travel', projectKey: 'CC' }, lead);
+    await syncAll(v.close.id);
     expect(await svc.remind(v.close.id)).toBe(15);
     expect(await svc.remind(v.close.id)).toBe(0);
     expect(jira.comments.filter((c) => c.includes('late'))).toHaveLength(15);
     const s = await svc.startSample(lead, 'CC');
     expect(await svc.remind(s.close.id)).toBe(0);
+  });
+});
+
+describe('work item sync', () => {
+  it('creates work items in small batches and records failures without stopping', async () => {
+    const v = await svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2027-01-31', templateId: 'ghg-s12-travel', projectKey: 'CC' }, lead);
+    expect(jira.created).toHaveLength(0);
+    const first = await svc.syncWorkItems(v.close.id, 6);
+    expect(first).toMatchObject({ created: 6, remaining: 9, total: 15 });
+    let calls = 0;
+    jira.createWorkItem = async () => { if (++calls === 2) throw new Error('Jira could not create the work item (400)'); return { key: `CC-x${calls}` }; };
+    const second = await svc.syncWorkItems(v.close.id, 6);
+    expect(second.errors).toHaveLength(1);
+    const last = await svc.syncWorkItems(v.close.id, 6);
+    expect(last.remaining).toBe(0);
+    expect((await svc.getClose(v.close.id)).figures.filter((f) => f.syncError)).toHaveLength(1);
   });
 });

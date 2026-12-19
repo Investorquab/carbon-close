@@ -165,16 +165,6 @@ export class CloseService {
         proposals: [],
         sample: !!opts.sample,
       };
-      if (this.jira && close.projectKey) {
-        const { key } = await this.jira.createWorkItem({
-          projectKey: close.projectKey,
-          summary: `${close.name}: ${fig.label}${site ? `, ${site}` : ''}`,
-          description: requestText(close, fig),
-          assigneeAccountId: owner?.accountId,
-          labels: ['carbon-close', ...(opts.sample ? ['carbon-close-sample'] : [])],
-        });
-        fig.issueKey = key;
-      }
       await this.saveFigure(fig);
       await this.addLog(fig, actor, 'requested', `Requested ${unitLabel(line.requestedUnit)} for ${close.periodStart} to ${close.periodEnd}.`);
       if (team) await this.addLog(fig, actor, 'routed', `Routed to ${team.name}${chosenId ? '' : ' (suggested from the team name)'}.`);
@@ -204,21 +194,63 @@ export class CloseService {
     return this.getClose(view.close.id);
   }
 
-  async removeClose(closeId: string, actor: Actor, opts: { sampleOnly?: boolean } = {}): Promise<number> {
+  /**
+   * Creates the Jira work items for figures that don't have one yet, a few at a time,
+   * so each call stays well inside Forge's 25-second limit. The page calls it until nothing remains.
+   */
+  async syncWorkItems(closeId: string, max = 6): Promise<{ created: number; remaining: number; total: number; errors: string[] }> {
     const close = await this.store.get<Close>(k.close(closeId));
-    if (!close) return 0;
+    if (!close) throw new UserError('That close no longer exists.');
+    const figs = await this.store.list<Figure>(k.figs(closeId));
+    if (!this.jira || !close.projectKey) return { created: 0, remaining: 0, total: figs.length, errors: [] };
+    const jira = this.jira;
+    const todo = figs.filter((f) => !f.issueKey && !f.syncError);
+    const batch = todo.slice(0, max);
+    const errors: string[] = [];
+    let created = 0;
+    for (let i = 0; i < batch.length; i += 3) {
+      await Promise.all(batch.slice(i, i + 3).map(async (fig) => {
+        try {
+          const { key } = await jira.createWorkItem({
+            projectKey: close.projectKey!,
+            summary: `${close.name}: ${fig.label}${fig.site ? `, ${fig.site}` : ''}`,
+            description: requestText(close, fig),
+            assigneeAccountId: fig.ownerAccountId,
+            labels: ['carbon-close', ...(close.sample ? ['carbon-close-sample'] : [])],
+          });
+          fig.issueKey = key;
+          created++;
+          if (fig.status === 'accepted') await jira.markDone(key).catch(() => undefined);
+        } catch (err) {
+          fig.syncError = err instanceof Error ? err.message.slice(0, 300) : 'Could not create the work item.';
+          errors.push(`${fig.label}${fig.site ? `, ${fig.site}` : ''}: ${fig.syncError}`);
+        }
+        await this.saveFigure(fig);
+      }));
+    }
+    return { created, remaining: todo.length - batch.length, total: figs.length, errors };
+  }
+
+  /** Removes a close a few figures at a time (and their sample work items); call until remaining is 0. */
+  async removeClose(closeId: string, actor: Actor, opts: { sampleOnly?: boolean; max?: number } = {}): Promise<{ removed: number; remaining: number }> {
+    const close = await this.store.get<Close>(k.close(closeId));
+    if (!close) return { removed: 0, remaining: 0 };
     if (opts.sampleOnly && !close.sample) throw new UserError('Only sample closes can be removed here.');
     if (close.leadAccountId !== actor.accountId) throw new UserError(`Only the close lead (${close.createdBy}) can remove this close.`);
     const figs = await this.store.list<Figure>(k.figs(closeId));
-    for (const f of figs) {
-      if (this.jira && f.issueKey && f.sample) await this.jira.deleteWorkItem(f.issueKey).catch(() => undefined);
-      for (const e of await this.log(f.id)) await this.store.delete(k.log(f.id, e.at, e.id));
-      await this.store.delete(k.fig(closeId, f.id));
-      await this.store.delete(k.figIndex(f.id));
-      if (f.issueKey) await this.store.delete(k.issue(f.issueKey));
+    const batch = figs.slice(0, opts.max ?? 8);
+    for (let i = 0; i < batch.length; i += 4) {
+      await Promise.all(batch.slice(i, i + 4).map(async (f) => {
+        if (this.jira && f.issueKey && f.sample) await this.jira.deleteWorkItem(f.issueKey).catch(() => undefined);
+        await Promise.all((await this.log(f.id)).map((e) => this.store.delete(k.log(f.id, e.at, e.id))));
+        await this.store.delete(k.fig(closeId, f.id));
+        await this.store.delete(k.figIndex(f.id));
+        if (f.issueKey) await this.store.delete(k.issue(f.issueKey));
+      }));
     }
-    await this.store.delete(k.close(closeId));
-    return figs.length;
+    const remaining = figs.length - batch.length;
+    if (remaining === 0) await this.store.delete(k.close(closeId));
+    return { removed: batch.length, remaining };
   }
 
   // ---------- routing ----------

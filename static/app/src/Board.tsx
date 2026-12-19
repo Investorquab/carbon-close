@@ -92,15 +92,28 @@ function Start({ boot, mode, setMode, onStarted }: { boot: Bootstrap; mode: 'sam
   const [dueDate, setDue] = useState(`${y + 1}-01-31`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<string | null>(null);
 
   const go = async (sample: boolean) => {
     setBusy(true); setError(null);
     try {
+      setStep(sample ? 'Finding your teams and filling in the sample year…' : 'Finding your teams and preparing 15 requests…');
       const v = sample
         ? await call<CloseView>('startSample', { projectKey })
         : await call<CloseView>('startClose', { name, periodStart, periodEnd, dueDate, templateId: 'ghg-s12-travel', projectKey });
+      const errors: string[] = [];
+      if (projectKey) {
+        let done = 0;
+        for (let i = 0; i < 10; i++) {
+          setStep(`Creating Jira work items in ${projectKey}: ${done} of ${v.figures.length}…`);
+          const r = await call<{ created: number; remaining: number; total: number; errors: string[] }>('syncWorkItems', { closeId: v.close.id });
+          done += r.created; errors.push(...r.errors);
+          if (r.remaining === 0) break;
+        }
+      }
+      if (errors.length) setError(`Some work items couldn’t be created: ${errors[0]}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}`);
       onStarted(v.close.id);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); setStep(null); }
   };
 
   return (
@@ -109,11 +122,12 @@ function Start({ boot, mode, setMode, onStarted }: { boot: Bootstrap; mode: 'sam
       <p className="lede">The year-end close for your carbon numbers. Each figure goes to the team that owns it as a Jira work item, gets checked against last year, and lands in a footnoted report an auditor can trace.</p>
       {boot.closes.length > 0 && <Button kind="subtle" onClick={() => setMode(null)}>← Back to the board</Button>}
       {error && <Banner kind="error">{error}</Banner>}
+      {step && <Banner kind="info">{step}</Banner>}
       <div className="field">
         <label htmlFor="proj">Jira space for the work items</label>
         {boot.projects.length ? (
           <select id="proj" value={projectKey} onChange={(e) => setProjectKey(e.target.value)}>
-            {boot.projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key})</option>)}
+            {boot.projects.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.key}){p.type === 'service_desk' ? ' · service desk' : ''}</option>)}
           </select>
         ) : <div className="muted small">You can’t create work items in any space. Ask an admin for access, or start without work items.</div>}
       </div>
@@ -169,7 +183,7 @@ function Figures({ view, onChange }: { view: CloseView; onChange: () => Promise<
           <tbody>
             {rows.map((f) => (
               <tr key={f.id} className={open === f.id ? 'sel' : ''} onClick={() => setOpen(f.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(f.id)}>
-                <td><div>{f.label}</div><div className="muted small">{f.site ?? ''}{f.issueKey ? ` · ${f.issueKey}` : ''}</div></td>
+                <td><div>{f.label}</div><div className="muted small">{f.site ?? ''}{f.issueKey ? ` · ${f.issueKey}` : ''}{f.syncError ? <span className="warn"> · no work item</span> : ''}</div></td>
                 <td>{f.teamName ?? <span className="muted">Not routed</span>}</td>
                 <td><Lozenge status={f.status} late={f.status === 'requested' && overdue} /></td>
                 <td className="r tabular">{f.value !== undefined ? `${qty(f.value)} ${f.enteredUnit}` : '—'}</td>
@@ -218,6 +232,7 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
         <dt>Evidence</dt><dd>{fig.evidence.length ? fig.evidence.map((e) => <div key={e.name}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.name}</a> : e.name}</div>) : <span className="warn">None</span>}</dd>
         {fig.issueKey && <><dt>Work item</dt><dd><a href="#" onClick={(e) => { e.preventDefault(); void openIssue(fig.issueKey); }}>{fig.issueKey}</a></dd></>}
       </dl>
+      {fig.syncError && <Banner kind="error">The Jira work item couldn’t be created: {fig.syncError}</Banner>}
       {fig.flags.map((f) => (
         <Banner key={f.code} kind={f.reason ? 'info' : 'warning'}>{f.message}{f.reason && <div><strong>Owner’s reason:</strong> {f.reason}</div>}</Banner>
       ))}
@@ -337,7 +352,13 @@ function Judges({ view, onRemoved, onSample }: { view: CloseView; onRemoved: () 
   const [err, setErr] = useState<string | null>(null);
   const remove = async () => {
     setBusy(true); setErr(null);
-    try { await call('removeSample', { closeId: view.close.id }); onRemoved(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try {
+      for (let i = 0; i < 10; i++) {
+        const r = await call<{ removed: number; remaining: number }>('removeSample', { closeId: view.close.id });
+        if (r.remaining === 0) break;
+      }
+      onRemoved();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="narrow">
