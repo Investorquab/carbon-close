@@ -60,6 +60,12 @@ export default function Panel() {
         {f.lastYearBaseValue !== undefined && <> Last year: <span className="tabular">{num(f.lastYearBaseValue)} {base}</span>.</>}
       </p>
 
+      {f.flags.map((x) => (
+        <Banner key={x.code} kind={x.reason ? 'info' : 'warning'}>
+          {x.message}
+          {x.reason && <div><strong>Reason given:</strong> {x.reason}</div>}
+        </Banner>
+      ))}
       {f.status === 'accepted' ? (
         <Banner kind="success">Accepted by {f.acceptedBy} on {day(f.acceptedAt)}: <span className="tabular">{num(f.value, 2)} {f.enteredUnit}</span>, {tonnes(f.kgCO2e)} t CO2e.</Banner>
       ) : d.isOwner ? (
@@ -87,12 +93,6 @@ export default function Panel() {
 
       {msg && <Banner kind={msg.kind}>{msg.text}</Banner>}
 
-      {f.flags.map((x) => (
-        <Banner key={x.code} kind={x.reason ? 'info' : 'warning'}>
-          {x.message}
-          {x.reason && <div><strong>Reason given:</strong> {x.reason}</div>}
-        </Banner>
-      ))}
       {openFlag && d.isOwner && (
         <div className="form">
           <div className="field">

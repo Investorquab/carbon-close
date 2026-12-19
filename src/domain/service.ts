@@ -374,7 +374,7 @@ export class CloseService {
 
   async report(closeId: string): Promise<{ close: Close; rows: ReportRow[]; totals: Totals; sources: typeof FACTOR_SOURCES }> {
     const { close, figures, totals: t } = await this.getClose(closeId);
-    const accepted = figures.filter((f) => f.status === 'accepted');
+    const accepted = figures.filter((f) => f.status === 'accepted').sort((a, b) => factorById(a.factorId).scope - factorById(b.factorId).scope);
     const rows: ReportRow[] = accepted.map((f, i) => {
       const factor = factorById(f.factorId);
       return {

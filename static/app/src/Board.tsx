@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from '@forge/bridge';
 import { call } from './api';
 import { EmissionsBar } from './Bar';
-import { day, num, pct, tonnes } from './format';
+import { day, num, pct, qty, tonnes } from './format';
+import { scopeOf } from './scope';
 import type { Bootstrap, CloseView, FigureRow, LogEvent, Report } from './types';
 import { Banner, Button, Lozenge, Skeleton } from './ui';
 
@@ -149,7 +150,8 @@ function Figures({ view, onChange }: { view: CloseView; onChange: () => Promise<
     return filter === 'attention' ? r.filter((f) => f.status === 'flagged' || (f.status === 'requested' && overdue) || f.status === 'submitted') : r;
   }, [view, filter, overdue]);
   const fig = view.figures.find((f) => f.id === open) ?? null;
-  const footnotes = new Map(view.figures.filter((f) => f.kgCO2e !== null).map((f, i) => [f.id, i + 1]));
+  // Same numbering as the report: accepted figures only, Scope 1, then 2, then 3.
+  const footnotes = new Map(view.figures.filter((f) => f.status === 'accepted').sort((a, b) => scopeOf(a.factorId) - scopeOf(b.factorId)).map((f, i) => [f.id, i + 1]));
 
   return (
     <div className="split">
@@ -170,7 +172,7 @@ function Figures({ view, onChange }: { view: CloseView; onChange: () => Promise<
                 <td><div>{f.label}</div><div className="muted small">{f.site ?? ''}{f.issueKey ? ` · ${f.issueKey}` : ''}</div></td>
                 <td>{f.teamName ?? <span className="muted">Not routed</span>}</td>
                 <td><Lozenge status={f.status} late={f.status === 'requested' && overdue} /></td>
-                <td className="r tabular">{f.value !== undefined ? `${num(f.value, f.value < 100 ? 2 : 0)} ${f.enteredUnit}` : '—'}</td>
+                <td className="r tabular">{f.value !== undefined ? `${qty(f.value)} ${f.enteredUnit}` : '—'}</td>
                 <td className={`r tabular ${f.flags.some((x) => x.code === 'outlier') ? 'warn' : ''}`}>{pct(f.change)}</td>
                 <td className="r tabular">{tonnes(f.kgCO2e)}{footnotes.has(f.id) && <sup className="fn">{footnotes.get(f.id)}</sup>}</td>
               </tr>
@@ -210,7 +212,7 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
       <dl className="facts">
         <dt>Status</dt><dd><Lozenge status={fig.status} /></dd>
         <dt>Owner</dt><dd>{fig.ownerName ?? 'Nobody yet'}{fig.teamName ? ` · ${fig.teamName}` : ''}</dd>
-        <dt>Value</dt><dd className="tabular">{fig.value !== undefined ? `${num(fig.value, 2)} ${fig.enteredUnit}` : 'Not submitted'}</dd>
+        <dt>Value</dt><dd className="tabular">{fig.value !== undefined ? `${qty(fig.value)} ${fig.enteredUnit}` : 'Not submitted'}</dd>
         <dt>Last year</dt><dd className="tabular">{fig.lastYearBaseValue !== undefined ? num(fig.lastYearBaseValue) : '—'} {pct(fig.change) !== '—' && <span className="muted">({pct(fig.change)})</span>}</dd>
         <dt>Emissions</dt><dd className="tabular">{tonnes(fig.kgCO2e)} t CO2e</dd>
         <dt>Evidence</dt><dd>{fig.evidence.length ? fig.evidence.map((e) => <div key={e.name}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.name}</a> : e.name}</div>) : <span className="warn">None</span>}</dd>
@@ -294,7 +296,7 @@ export function ReportTab({ closeId }: { closeId: string }) {
               ...rows.map((x) => (
                 <tr key={x.figureId}>
                   <td>{x.label}{x.site ? `, ${x.site}` : ''}</td>
-                  <td className="r tabular">{num(x.value)} {x.unit}</td>
+                  <td className="r tabular">{qty(x.value)} {x.unit}</td>
                   <td className="r tabular">{num(x.tCO2e, 2)}<sup className="fn">{x.footnote}</sup></td>
                 </tr>
               )),
