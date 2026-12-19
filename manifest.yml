@@ -13,13 +13,14 @@ modules:
         function: resolver
       title: Carbon Close figure
       icon: resource:app;icon.svg
-  confluence:macro:
+  macro:
     - key: carbon-close-report
       resource: app
       resolver:
         function: resolver
       title: Carbon Close report
-      description: The footnoted emissions report from a Carbon Close, with every number traced to its factor, evidence and approver.
+      description: The footnoted emissions report from a Carbon Close, with every
+        number traced to its factor, evidence and approver.
       icon: resource:app;icon.svg
   scheduledTrigger:
     - key: carbon-close-reminders
@@ -28,7 +29,8 @@ modules:
   rovo:agent:
     - key: carbon-close-agent
       name: Carbon Close
-      description: Answers questions about this year's carbon close and suggests corrections that the figure's owner approves.
+      description: Answers questions about this year's carbon close and suggests
+        corrections that the figure's owner approves.
       icon: resource:app;icon.svg
       prompt: resource:prompts;agent.md
       conversationStarters:
@@ -54,18 +56,23 @@ modules:
       name: Close status
       function: closeStatus
       actionVerb: GET
-      description: Get the progress and accepted emissions (tonnes CO2e by scope) of a carbon close. Use when someone asks how far along the close is or what the totals are.
+      description: Get the progress and accepted emissions (tonnes CO2e by scope) of a
+        carbon close. Use when someone asks how far along the close is or what
+        the totals are.
       inputs:
         closeName:
           title: Close name
           type: string
           required: false
-          description: Name of the close, for example FY2026. Leave empty for the latest close.
+          description: Name of the close, for example FY2026. Leave empty for the latest
+            close.
     - key: list-missing
       name: List missing figures
       function: listMissing
       actionVerb: GET
-      description: List the figures in a carbon close that are not accepted yet, with the owning team, the owner, the status, the work item key and open flags. Use when someone asks what is missing, late or blocked.
+      description: List the figures in a carbon close that are not accepted yet, with
+        the owning team, the owner, the status, the work item key and open
+        flags. Use when someone asks what is missing, late or blocked.
       inputs:
         closeName:
           title: Close name
@@ -81,24 +88,32 @@ modules:
       name: Explain a figure
       function: explainFigure
       actionVerb: GET
-      description: Explain one Carbon Close figure from its Jira work item key, giving its value, last year, the change, the emission factor and citation, evidence, flags and the full change log. Use when someone asks why a figure is flagged or how a number was calculated.
+      description: Explain one Carbon Close figure from its Jira work item key, giving
+        its value, last year, the change, the emission factor and citation,
+        evidence, flags and the full change log. Use when someone asks why a
+        figure is flagged or how a number was calculated.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: The Jira work item key of the figure, for example CC-12. Leave empty when the user is viewing the work item.
+          description: The Jira work item key of the figure, for example CC-12. Leave
+            empty when the user is viewing the work item.
     - key: suggest-correction
       name: Suggest a correction
       function: suggestCorrection
       actionVerb: CREATE
-      description: Suggest a corrected value for a Carbon Close figure. This never changes the figure; it adds a suggestion that the figure's owner must approve or decline, and the decision is logged. Use only after explaining why the current value looks wrong.
+      description: Suggest a corrected value for a Carbon Close figure. This never
+        changes the figure; it adds a suggestion that the figure's owner must
+        approve or decline, and the decision is logged. Use only after
+        explaining why the current value looks wrong.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: The Jira work item key of the figure. Leave empty when the user is viewing the work item.
+          description: The Jira work item key of the figure. Leave empty when the user is
+            viewing the work item.
         value:
           title: Suggested value
           type: number
@@ -108,7 +123,8 @@ modules:
           title: Unit
           type: string
           required: true
-          description: The unit of the suggested value, for example kWh, MWh, L, m3, kg, km or pkm.
+          description: The unit of the suggested value, for example kWh, MWh, L, m3, kg,
+            km or pkm.
         reason:
           title: Reason
           type: string
@@ -118,7 +134,8 @@ modules:
       name: Report a wrong answer
       function: reportWrongAnswer
       actionVerb: CREATE
-      description: Record that an answer you gave was wrong, when the user says so, and open a Jira task for the close lead to review.
+      description: Record that an answer you gave was wrong, when the user says so,
+        and open a Jira task for the close lead to review.
       inputs:
         question:
           title: Question
@@ -174,4 +191,4 @@ app:
       required: true
     confluence:
       required: false
-  id: ari:cloud:ecosystem::app/placeholder
+  id: ari:cloud:ecosystem::app/ac5aaba2-c097-4a5d-afd7-dc7374e2eefe
