@@ -31,7 +31,7 @@ export const TEMPLATES: Template[] = [
       { key: 'r32', label: 'Refrigerant top-ups, R32', site: 'All sites', factorId: 'r32', requestedUnit: 'kg', ownerHints: WORKPLACE },
       { key: 'fleet-petrol', label: 'Fleet petrol', site: 'Company vehicles', factorId: 'petrol-mineral', requestedUnit: 'L', ownerHints: OPERATIONS },
       { key: 'fleet-diesel', label: 'Fleet diesel', site: 'Company vehicles', factorId: 'diesel-mineral', requestedUnit: 'L', ownerHints: OPERATIONS },
-      { key: 'air-dom', label: 'Flights, domestic', site: 'Business travel', factorId: 'air-intl', requestedUnit: 'pkm', ownerHints: FINANCE },
+      { key: 'air-dom', label: 'Flights, domestic', site: 'Business travel', factorId: 'air-domestic', requestedUnit: 'pkm', ownerHints: FINANCE },
       { key: 'air-intl', label: 'Flights, international', site: 'Business travel', factorId: 'air-intl', requestedUnit: 'pkm', ownerHints: FINANCE },
       { key: 'car', label: 'Staff car travel on business (mileage claims)', site: 'Business travel', factorId: 'car-average', requestedUnit: 'km', ownerHints: FINANCE },
     ],

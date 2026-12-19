@@ -13,6 +13,18 @@ modules:
         function: resolver
       title: Carbon Close figure
       icon: resource:app;icon.svg
+  confluence:macro:
+    - key: carbon-close-report
+      resource: app
+      resolver:
+        function: resolver
+      title: Carbon Close report
+      description: The footnoted emissions report from a Carbon Close, with every number traced to its factor, evidence and approver.
+      icon: resource:app;icon.svg
+  scheduledTrigger:
+    - key: carbon-close-reminders
+      function: remindOwners
+      interval: week
   rovo:agent:
     - key: carbon-close-agent
       name: Carbon Close
@@ -136,6 +148,8 @@ modules:
       handler: index.suggestCorrection
     - key: reportWrongAnswer
       handler: index.reportWrongAnswer
+    - key: remindOwners
+      handler: index.remindOwners
 resources:
   - key: app
     path: static/app/build
@@ -155,4 +169,9 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   id: ari:cloud:ecosystem::app/placeholder

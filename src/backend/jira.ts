@@ -15,11 +15,13 @@ async function ok(res: APIResponse, what: string) {
 /** Jira Cloud REST v3, called as the signed-in user so Jira permissions apply. */
 export class ForgeJira implements JiraPort {
   private issueTypeId = new Map<string, string>();
+  constructor(private as: 'user' | 'app' = 'user') {}
+  private get api() { return this.as === 'app' ? api.asApp() : api.asUser(); }
 
   private async typeFor(projectKey: string): Promise<string> {
     const hit = this.issueTypeId.get(projectKey);
     if (hit) return hit;
-    const res = await ok(await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`), `read the work types of ${projectKey}`);
+    const res = await ok(await this.api.requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`), `read the work types of ${projectKey}`);
     const body = (await res.json()) as { issueTypes?: { id: string; name: string; subtask: boolean }[]; values?: { id: string; name: string; subtask: boolean }[] };
     const types = (body.issueTypes ?? body.values ?? []).filter((t) => !t.subtask);
     const pick = types.find((t) => /^task$/i.test(t.name)) ?? types[0];
@@ -37,33 +39,33 @@ export class ForgeJira implements JiraPort {
       labels: i.labels,
     };
     if (i.assigneeAccountId) fields.assignee = { accountId: i.assigneeAccountId };
-    let res = await api.asUser().requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+    let res = await this.api.requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
     if (!res.ok && i.assigneeAccountId) {
       // The routed person may not be assignable in this project: create unassigned and say so on the board.
       delete fields.assignee;
-      res = await api.asUser().requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+      res = await this.api.requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
     }
     await ok(res, 'create the work item');
     return { key: ((await res.json()) as { key: string }).key };
   }
 
   async assign(issueKey: string, accountId: string | null) {
-    await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/assignee`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId }) });
+    await this.api.requestJira(route`/rest/api/3/issue/${issueKey}/assignee`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accountId }) });
   }
 
   async comment(issueKey: string, text: string) {
-    await ok(await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: adf(text) }) }), 'comment');
+    await ok(await this.api.requestJira(route`/rest/api/3/issue/${issueKey}/comment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: adf(text) }) }), 'comment');
   }
 
   async markDone(issueKey: string) {
-    const res = await ok(await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`), 'read transitions');
+    const res = await ok(await this.api.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`), 'read transitions');
     const { transitions } = (await res.json()) as { transitions: { id: string; to: { statusCategory: { key: string } } }[] };
     const done = transitions.find((t) => t.to.statusCategory.key === 'done');
-    if (done) await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transition: { id: done.id } }) });
+    if (done) await this.api.requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transition: { id: done.id } }) });
   }
 
   async deleteWorkItem(issueKey: string) {
-    await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}`, { method: 'DELETE' });
+    await this.api.requestJira(route`/rest/api/3/issue/${issueKey}`, { method: 'DELETE' });
   }
 }
 

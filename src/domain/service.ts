@@ -402,6 +402,31 @@ export class CloseService {
     return { close, rows, totals: t, sources: FACTOR_SOURCES };
   }
 
+  // ---------- reminders ----------
+
+  /** Comments once a week on figures still not in when the due date is within 7 days or past. */
+  async remind(closeId: string): Promise<number> {
+    const { close, figures } = await this.getClose(closeId);
+    if (close.sample) return 0;
+    const now = this.clock.now();
+    const due = new Date(close.dueDate);
+    if (due.getTime() - now.getTime() > 7 * 86_400_000) return 0;
+    let sent = 0;
+    for (const f of figures) {
+      if (f.status !== 'requested' && f.status !== 'flagged') continue;
+      const last = (await this.log(f.id)).filter((e) => e.type === 'reminded').pop();
+      if (last && now.getTime() - new Date(last.at).getTime() < 6.5 * 86_400_000) continue;
+      const late = now > due;
+      const text = f.status === 'flagged'
+        ? `Carbon Close: this figure is flagged and can't be accepted yet. Correct it or give a reason in the Carbon Close panel. Due ${close.dueDate}.`
+        : `Carbon Close: ${late ? 'this figure is late' : 'this figure is due'} (${close.dueDate}). Enter the value and attach evidence in the Carbon Close panel.`;
+      if (this.jira && f.issueKey) await this.jira.comment(f.issueKey, text).catch(() => undefined);
+      await this.addLog(f, { accountId: 'carbon-close', name: 'Carbon Close' }, 'reminded', late ? 'Reminded: late.' : 'Reminded: due soon.');
+      sent++;
+    }
+    return sent;
+  }
+
   // ---------- feedback on agent answers ----------
 
   async recordFeedback(input: { question: string; answer: string; verdict: 'right' | 'wrong'; comment?: string; projectKey?: string }, actor: Actor): Promise<Feedback> {

@@ -78,3 +78,10 @@ describe('planted errors', () => {
     expect(caught).toBe(planted);
   });
 });
+
+describe('flight factors', () => {
+  it('domestic and international flights use different DESNZ factors', () => {
+    expect(factorById('air-domestic').kgCO2ePerUnit).toBe(0.22928);
+    expect(factorById('air-intl').kgCO2ePerUnit).toBe(0.14253);
+  });
+});

@@ -27,6 +27,7 @@
     { "id": "r32", "label": "Refrigerant R32 / HFC-32 (leaked or topped up)", "scope": 1, "category": "Refrigerants", "unit": "kg", "kgCO2ePerUnit": 677, "source": "desnz-2025", "ref": "3_200_2012_3_1" },
     { "id": "grid-ng", "label": "Grid electricity, Nigeria", "scope": 2, "category": "Purchased electricity", "unit": "kWh", "kgCO2ePerUnit": 0.45571, "source": "ember-owid-2025", "ref": "Nigeria, 2025, 455.71 gCO2e/kWh" },
     { "id": "grid-uk", "label": "Grid electricity, UK", "scope": 2, "category": "Purchased electricity", "unit": "kWh", "kgCO2ePerUnit": 0.177, "source": "desnz-2025", "ref": "7_400_4000_5_1" },
+    { "id": "air-domestic", "label": "Domestic flights, average passenger, with radiative forcing", "scope": 3, "category": "Business travel", "unit": "pkm", "kgCO2ePerUnit": 0.22928, "source": "desnz-2025", "ref": "21_316_3160_11_1" },
     { "id": "air-intl", "label": "Flights, average passenger, with radiative forcing (outside the UK)", "scope": 3, "category": "Business travel", "unit": "pkm", "kgCO2ePerUnit": 0.14253, "source": "desnz-2025", "ref": "21_316_3178_11_1" },
     { "id": "car-average", "label": "Car travel, average car, unknown fuel", "scope": 3, "category": "Business travel", "unit": "km", "kgCO2ePerUnit": 0.16725, "source": "desnz-2025", "ref": "25_301_3074_4_1" }
   ]

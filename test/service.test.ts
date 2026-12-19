@@ -118,3 +118,14 @@ describe('lead rules', () => {
     expect((await svc.accept(f.id, lead)).status).toBe('accepted');
   });
 });
+
+describe('reminders', () => {
+  it('reminds late figures once a week, never on sample closes', async () => {
+    const v = await svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2026-12-15', templateId: 'ghg-s12-travel', projectKey: 'CC' }, lead);
+    expect(await svc.remind(v.close.id)).toBe(15);
+    expect(await svc.remind(v.close.id)).toBe(0);
+    expect(jira.comments.filter((c) => c.includes('late'))).toHaveLength(15);
+    const s = await svc.startSample(lead, 'CC');
+    expect(await svc.remind(s.close.id)).toBe(0);
+  });
+});

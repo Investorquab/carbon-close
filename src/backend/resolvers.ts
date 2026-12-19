@@ -34,6 +34,8 @@ define('bootstrap', async (_p, { service, actor }) => {
   };
 });
 
+define('closes', async (_p, { service }) => (await service.listCloses()).map((c) => ({ id: c.id, name: c.name, organisation: c.organisation, sample: c.sample })));
+
 define('teams', async (_p, { service }) => service.discoverTeams());
 
 define('getClose', async (p, { service, actor }) => {

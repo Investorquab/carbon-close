@@ -270,7 +270,7 @@ function Teams({ view }: { view: CloseView }) {
 
 // ---------------- report ----------------
 
-function ReportTab({ closeId }: { closeId: string }) {
+export function ReportTab({ closeId }: { closeId: string }) {
   const [r, setR] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { call<Report>('report', { closeId }).then(setR).catch((e) => setError((e as Error).message)); }, [closeId]);
