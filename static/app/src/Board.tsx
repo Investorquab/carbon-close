@@ -183,7 +183,7 @@ function Figures({ view, onChange }: { view: CloseView; onChange: () => Promise<
           <tbody>
             {rows.map((f) => (
               <tr key={f.id} className={open === f.id ? 'sel' : ''} onClick={() => setOpen(f.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(f.id)}>
-                <td><div>{f.label}</div><div className="muted small">{f.site ?? ''}{f.issueKey ? ` · ${f.issueKey}` : ''}{f.syncError ? <span className="warn"> · no work item</span> : ''}</div></td>
+                <td><div>{f.label}{f.site ? <span className="site"> · {f.site}</span> : null}</div><div className="muted small">{f.issueKey ?? ''}{f.syncError ? <span className="warn"> · no work item</span> : ''}</div></td>
                 <td>{f.teamName ?? <span className="muted">Not routed</span>}</td>
                 <td><Lozenge status={f.status} late={f.status === 'requested' && overdue} /></td>
                 <td className="r tabular">{f.value !== undefined ? `${qty(f.value)} ${f.enteredUnit}` : '—'}</td>
@@ -229,7 +229,7 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
   return (
     <aside className="drawer" aria-label={`${fig.label} details`}>
       <div className="drawer-head">
-        <div><h2>{fig.label}</h2><div className="muted small">{fig.site}</div></div>
+        <div><h2>{fig.label}</h2><div className="site">{fig.site}</div></div>
         <Button kind="subtle" onClick={onClose}>Close</Button>
       </div>
       <dl className="facts">

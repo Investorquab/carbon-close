@@ -124,3 +124,4 @@ table.ledger { width: 100%; border-collapse: collapse; }
 .panel-head { display: flex; gap: 8px; align-items: center; }
 .form { margin: 8px 0; }
 .proposal { border: 1px solid var(--border); border-left: 3px solid var(--link); padding: 8px; border-radius: 3px; margin: 8px 0; }
+.site { color: var(--subtle); font-weight: 600; }
