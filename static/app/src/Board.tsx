@@ -56,7 +56,7 @@ export default function Board() {
             {boot.closes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.organisation ? ` · ${c.organisation}` : ''}</option>)}
           </select>
           <span className="grow" />
-          <Button kind="subtle" onClick={() => setStarting('year')}>Start a year</Button>
+          <Button onClick={() => setStarting('year')}>New close or sample year</Button>
         </div>
         {view?.close.sample && <Banner kind="info">This is sample data for a fictional company, Adire Foods Ltd. Every work item it made is labelled <code>carbon-close-sample</code>. Remove it from the For judges tab when you’re done.</Banner>}
         <nav className="tabs" role="tablist">
