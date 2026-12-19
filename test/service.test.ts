@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { CloseService, UserError } from '../src/domain/service';
+import { CounterIds, MemoryStore, type JiraPort, type Team, type TeamsPort, type WorkItemInput } from '../src/domain/ports';
+
+const teams: Team[] = [
+  { id: 't-work', name: 'Workplace & Facilities', members: [{ accountId: 'u-ada', name: 'Ada Okafor' }] },
+  { id: 't-ops', name: 'Operations', members: [{ accountId: 'u-tunde', name: 'Tunde Bello' }] },
+  { id: 't-fin', name: 'Finance', members: [{ accountId: 'u-ngozi', name: 'Ngozi Eze' }] },
+];
+const teamsPort: TeamsPort = { discover: async () => ({ teams, source: 'teamwork-graph', note: '' }) };
+
+class FakeJira implements JiraPort {
+  created: WorkItemInput[] = []; comments: string[] = []; done: string[] = []; deleted: string[] = []; assigned: [string, string | null][] = [];
+  async createWorkItem(i: WorkItemInput) { this.created.push(i); return { key: `CC-${this.created.length}` }; }
+  async assign(k: string, a: string | null) { this.assigned.push([k, a]); }
+  async comment(_k: string, body: string) { this.comments.push(body); }
+  async markDone(k: string) { this.done.push(k); }
+  async deleteWorkItem(k: string) { this.deleted.push(k); }
+}
+
+const lead = { accountId: 'u-lead', name: 'Lead' };
+const now = new Date('2026-12-19T12:00:00Z');
+let svc: CloseService, jira: FakeJira, store: MemoryStore;
+
+beforeEach(() => {
+  store = new MemoryStore();
+  jira = new FakeJira();
+  svc = new CloseService(store, teamsPort, jira, { now: () => now }, new CounterIds());
+});
+
+async function start() {
+  return svc.startClose({ name: 'FY2026', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2027-01-31', templateId: 'ghg-s12-travel', projectKey: 'CC', lastYear: { 'diesel-hq': 21_900 } }, lead);
+}
+
+describe('CloseService', () => {
+  it('starts a close with one routed work item per figure', async () => {
+    const v = await start();
+    expect(v.figures).toHaveLength(15);
+    expect(jira.created).toHaveLength(15);
+    expect(v.figures.every((f) => f.issueKey && f.status === 'requested')).toBe(true);
+    expect(v.figures.filter((f) => f.teamId).length).toBeGreaterThan(10);
+  });
+
+  it('flags an outlier, needs a reason, then the lead accepts', async () => {
+    const v = await start();
+    const d = v.figures.find((f) => f.label.toLowerCase().includes('diesel') && f.lastYearBaseValue === 21_900)!;
+    const owner = { accountId: d.ownerAccountId!, name: d.ownerName! };
+    const s = await svc.submit(d.id, { value: 96_400, unit: 'litres', evidence: [{ name: 'inv.pdf' }] }, owner);
+    expect(s.status).toBe('flagged');
+    await expect(svc.accept(d.id, lead)).rejects.toThrow(UserError);
+    await svc.explain(d.id, 'outlier', 'New generator ran through the grid outage in Q2.', owner);
+    const a = await svc.accept(d.id, lead);
+    expect(a.status).toBe('accepted');
+    expect(jira.done).toContain(d.issueKey);
+    const r = await svc.report(v.close.id);
+    expect(r.rows[0]!.explanations[0]).toContain('generator');
+    expect(r.totals.accepted[1]).toBeCloseTo(96_400 * 2.66155 / 1000, 3);
+  });
+
+  it('refuses the wrong unit with a plain message', async () => {
+    const v = await start();
+    await expect(svc.submit(v.figures[0]!.id, { value: 5, unit: 'kg', evidence: [] }, lead)).rejects.toThrow(/measured in/);
+  });
+
+  it('agent suggestions change nothing until the owner approves', async () => {
+    const v = await start();
+    const f = v.figures[0]!;
+    const owner = { accountId: f.ownerAccountId!, name: f.ownerName! };
+    await svc.submit(f.id, { value: 412_880, unit: 'MWh', evidence: [{ name: 'bill.pdf' }] }, owner);
+    const p = await svc.propose(f.id, { value: 412_880, unit: 'kWh', note: 'Looks like kWh were typed as MWh' }, 'agent', lead);
+    expect((await svc.getFigure(f.id)).enteredUnit).toBe('MWh');
+    await expect(svc.decide(f.id, p.id, true, lead)).rejects.toThrow(/Only the owner/);
+    const after = await svc.decide(f.id, p.id, true, owner);
+    expect(after.enteredUnit).toBe('kWh');
+    expect(after.baseValue).toBe(412_880);
+    const types = (await svc.log(f.id)).map((e) => e.type);
+    expect(types).toEqual(expect.arrayContaining(['proposed', 'proposal-approved', 'corrected']));
+  });
+
+  it('sample year plays out with the planted outlier and can be removed', async () => {
+    const v = await svc.startSample(lead, 'CC');
+    expect(v.close.sample).toBe(true);
+    expect(v.totals.counts.accepted).toBe(9);
+    expect(v.totals.counts.submitted).toBe(2);
+    expect(v.totals.counts.flagged).toBe(1);
+    expect(v.totals.counts.requested).toBe(3);
+    expect(v.totals.counts.late).toBe(3);
+    const missing = await svc.missing(v.close.id, 3);
+    expect(missing.length).toBeGreaterThan(0);
+    const n = await svc.removeClose(v.close.id, lead, { sampleOnly: true });
+    expect(n).toBe(15);
+    expect(jira.deleted).toHaveLength(15);
+    expect(await store.list('')).toEqual([]);
+  });
+
+  it('wrong-answer feedback becomes a Jira task', async () => {
+    const fb = await svc.recordFeedback({ question: 'q', answer: 'a', verdict: 'wrong', projectKey: 'CC' }, lead);
+    expect(fb.issueKey).toBe('CC-1');
+  });
+});

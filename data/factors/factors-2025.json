@@ -1,0 +1,33 @@
+{
+  "version": "2025.1",
+  "notes": "kg CO2e per unit. UK factors: DESNZ/DEFRA GHG Conversion Factors for Company Reporting 2025 (flat file, version 1), Open Government Licence v3.0. Grid factors: Ember yearly electricity data via Our World in Data energy-data (CC BY 4.0); Ember intensities are lifecycle values.",
+  "sources": {
+    "desnz-2025": {
+      "publisher": "UK Department for Energy Security and Net Zero",
+      "title": "Greenhouse gas reporting: conversion factors 2025 (flat file, version 1)",
+      "url": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025",
+      "licence": "Open Government Licence v3.0"
+    },
+    "ember-owid-2025": {
+      "publisher": "Ember, via Our World in Data",
+      "title": "Carbon intensity of electricity generation (carbon_intensity_elec), 2025",
+      "url": "https://github.com/owid/energy-data",
+      "licence": "CC BY 4.0",
+      "commit": "9fb7950cb2a07a07ae5576f19ff075e48471dd69"
+    }
+  },
+  "factors": [
+    { "id": "diesel-mineral", "label": "Diesel (100% mineral)", "scope": 1, "category": "Stationary and mobile fuel", "unit": "L", "kgCO2ePerUnit": 2.66155, "source": "desnz-2025", "ref": "1_101_1012_8_1" },
+    { "id": "petrol-mineral", "label": "Petrol (100% mineral)", "scope": 1, "category": "Stationary and mobile fuel", "unit": "L", "kgCO2ePerUnit": 2.33984, "source": "desnz-2025", "ref": "1_101_1018_8_1" },
+    { "id": "diesel-uk-blend", "label": "Diesel (UK average biofuel blend)", "scope": 1, "category": "Stationary and mobile fuel", "unit": "L", "kgCO2ePerUnit": 2.57082, "source": "desnz-2025", "ref": "1_101_1011_8_1" },
+    { "id": "petrol-uk-blend", "label": "Petrol (UK average biofuel blend)", "scope": 1, "category": "Stationary and mobile fuel", "unit": "L", "kgCO2ePerUnit": 2.06916, "source": "desnz-2025", "ref": "1_101_1017_8_1" },
+    { "id": "natural-gas", "label": "Natural gas", "scope": 1, "category": "Stationary fuel", "unit": "m3", "kgCO2ePerUnit": 2.06672, "source": "desnz-2025", "ref": "1_100_1004_1_1" },
+    { "id": "lpg", "label": "LPG", "scope": 1, "category": "Stationary fuel", "unit": "L", "kgCO2ePerUnit": 1.55713, "source": "desnz-2025", "ref": "1_100_1003_8_1" },
+    { "id": "r410a", "label": "Refrigerant R410A (leaked or topped up)", "scope": 1, "category": "Refrigerants", "unit": "kg", "kgCO2ePerUnit": 1924, "source": "desnz-2025", "ref": "3_201_2156_3_1" },
+    { "id": "r32", "label": "Refrigerant R32 / HFC-32 (leaked or topped up)", "scope": 1, "category": "Refrigerants", "unit": "kg", "kgCO2ePerUnit": 677, "source": "desnz-2025", "ref": "3_200_2012_3_1" },
+    { "id": "grid-ng", "label": "Grid electricity, Nigeria", "scope": 2, "category": "Purchased electricity", "unit": "kWh", "kgCO2ePerUnit": 0.45571, "source": "ember-owid-2025", "ref": "Nigeria, 2025, 455.71 gCO2e/kWh" },
+    { "id": "grid-uk", "label": "Grid electricity, UK", "scope": 2, "category": "Purchased electricity", "unit": "kWh", "kgCO2ePerUnit": 0.177, "source": "desnz-2025", "ref": "7_400_4000_5_1" },
+    { "id": "air-intl", "label": "Flights, average passenger, with radiative forcing (outside the UK)", "scope": 3, "category": "Business travel", "unit": "pkm", "kgCO2ePerUnit": 0.14253, "source": "desnz-2025", "ref": "21_316_3178_11_1" },
+    { "id": "car-average", "label": "Car travel, average car, unknown fuel", "scope": 3, "category": "Business travel", "unit": "km", "kgCO2ePerUnit": 0.16725, "source": "desnz-2025", "ref": "25_301_3074_4_1" }
+  ]
+}
