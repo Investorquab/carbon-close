@@ -1,1 +1,88 @@
-# carbon-close
+# Carbon Close
+
+**The year-end close for your carbon numbers, inside Jira.**
+
+Every company that reports its emissions runs the same scramble each year: someone emails facilities for the electricity bills, operations for the diesel logs, finance for the travel report, then pastes it all into a spreadsheet that nobody can trace a year later. Carbon Close turns that scramble into a close, the way finance closes its books:
+
+- **Each figure is a Jira work item**, routed through **Teamwork Graph** to the team that owns it.
+- **The owner answers in a panel** on the work item: value, unit, evidence. The unit is enforced (MWh is converted, kg on a litres line is refused).
+- **Every value is checked** against last year. A change over ±50% or a missing evidence file is flagged, and the figure can't be accepted until the owner corrects it or gives a reason.
+- **Only the close lead accepts** a figure. Every step is logged.
+- **The report is footnoted.** Each tonne of CO2e points to its factor (with citation and licence), its evidence, who submitted it and who accepted it. It lives in Jira, in Confluence, and as a CSV.
+- **A Rovo agent** answers "what's still missing for Scope 1?" or "why is this flagged?", and can *suggest* a correction. It never changes a figure: the owner approves or declines, and both steps are logged. The same actions are exposed as an **MCP server** (`rovo:mcp`).
+
+Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), Apps for Business Teams.
+
+## Try it in a minute
+
+1. Install the app on a Jira site (Confluence optional, for the report macro).
+2. Open **Apps → Carbon Close**, pick a Jira space and click **Start a sample year**. It creates 15 work items labelled `carbon-close-sample` for a fictional Lagos company, Adire Foods Ltd, with answers already coming in.
+3. Open the flagged **Generator diesel, Lagos office** figure: +340% on last year. Open its work item and give a reason in the Carbon Close panel, or correct it.
+4. Ask the **Carbon Close** agent in Rovo: *"What is still missing for Scope 1?"*
+5. Accept the figure, then open the **Report** tab: every number has a footnote.
+6. When you're done: **For judges → Remove this sample year** deletes the sample and its work items.
+
+## What it uses
+
+| Atlassian | How Carbon Close uses it |
+|---|---|
+| Jira | Global page (board, report), issue panel (owner form), work items as requests, assignment, comments, transitions to done |
+| Teamwork Graph | `atlassianUserInTeams` and `atlassianTeamMembers` curated queries to find the teams around the lead and their members, then route each figure |
+| Rovo | An agent with five actions: close status, missing figures, explain a figure, suggest a correction, report a wrong answer |
+| Rovo MCP | The four figure actions exposed as MCP tools for other agents and MCP clients |
+| Confluence | A macro that renders the footnoted report on any page |
+| Forge platform | Custom UI, resolvers, Key-Value Store, a weekly scheduled trigger for reminders |
+
+## How a number is made
+
+```
+value entered → converted to the factor's unit → checked (±50% vs last year, evidence)
+             → owner corrects or explains → lead accepts → value × factor = kg CO2e
+```
+
+Factors are versioned in [`data/factors/factors-2025.json`](data/factors/factors-2025.json):
+
+- **Fuels, refrigerants, flights, car travel, UK grid:** UK Government GHG Conversion Factors for Company Reporting 2025 (DESNZ), flat file version 1, Open Government Licence v3.0. Each factor keeps its row ID from the flat file.
+- **Nigeria grid electricity:** Ember yearly electricity data via Our World in Data (`carbon_intensity_elec`, 2025: 455.71 gCO2e/kWh), CC BY 4.0, pinned to commit `9fb7950`. This is a lifecycle intensity, slightly higher than a combustion-only factor; the report says so.
+
+The checks catch every planted data-entry error in the test suite (78 of 78: ×1000 unit slips, extra or dropped digits, double counts, half a year missing) with no false alarms on honest figures (`test/calc.test.ts`).
+
+## Permissions
+
+| Scope | Why |
+|---|---|
+| `read:jira-work`, `write:jira-work` | Create, comment on and close the figure work items, as the signed-in user |
+| `read:jira-user` | Show who you are and who owns a figure |
+| `read:graph:user:atlassian`, `read:graph:team:atlassian` | Find teams and their members in Teamwork Graph |
+| `storage:app` | Keep closes, figures and the trail in Forge storage |
+
+No data leaves Atlassian: there are no external calls (no egress permissions).
+
+To use the MCP tools from an outside client, an admin turns on **Expose tools to MCP-compatible apps** in admin.atlassian.com → Apps → Sites → Connected apps → Carbon Close → Details.
+
+## Limits
+
+- Templates cover Scope 1, Scope 2 and business travel (15 figures). Grid factors are included for Nigeria and the UK only.
+- Teamwork Graph is in Preview, needs an org admin to install apps with its scopes, and returns only teams the signed-in user can see. Figures whose team can't be guessed from its name go to one of the lead's own teams, and the lead can reroute them.
+- Evidence is recorded by file name or https link; attach the files to the work item itself.
+
+## Develop
+
+```bash
+npm install && npm --prefix static/app install
+npm run check          # typecheck, 24 tests, UI build
+MOCK_BRIDGE=1 npm --prefix static/app run build   # local preview with the real engine and fake Jira
+forge deploy -e development && forge install
+```
+
+```
+src/domain     the engine: units, factors, checks, calculation, close service (no Forge imports, fully tested)
+src/backend    Forge adapters: KVS store, Teamwork Graph teams, Jira REST, resolvers, Rovo actions, reminders
+static/app     Custom UI (React): board, issue panel, report, Confluence macro
+prompts        the Rovo agent prompt
+data/factors   the cited, versioned emission factors
+```
+
+## Licence
+
+MIT for the code. The factor data keeps its own licences (see above).

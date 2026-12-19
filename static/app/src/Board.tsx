@@ -314,16 +314,38 @@ function Teams({ view }: { view: CloseView }) {
 
 export function ReportTab({ closeId }: { closeId: string }) {
   const [r, setR] = useState<Report | null>(null);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { call<Report>('report', { closeId }).then(setR).catch((e) => setError((e as Error).message)); }, [closeId]);
   if (error) return <Banner kind="error">Couldn’t build the report: {error}</Banner>;
   if (!r) return <Skeleton rows={6} />;
   if (!r.rows.length) return <p className="muted pad">No accepted figures yet. Figures appear here once the lead accepts them.</p>;
   const scopes = [1, 2, 3] as const;
+  const csv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['Note', 'Scope', 'Source', 'Site', 'Activity', 'Unit', 'Factor (kg CO2e per unit)', 'Factor', 'Citation', 't CO2e', 'Evidence', 'Submitted by', 'Team', 'Submitted', 'Accepted by', 'Accepted', 'Work item', 'Reasons'];
+    const lines = r.rows.map((x) => [x.footnote, x.scope, x.label, x.site, x.value, x.unit, x.factorValue, x.factor, x.citation, x.tCO2e, x.evidence.map((e) => e.name).join('; '), x.owner, x.team, x.submittedAt, x.acceptedBy, x.acceptedAt, x.issueKey, x.explanations.join('; ')].map(esc).join(','));
+    return [head.map(esc).join(','), ...lines].join('\r\n');
+  };
+  const download = async () => {
+    const text = csv();
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+      a.download = `${r.close.name.replace(/[^\w-]+/g, '-')}-carbon-close.csv`;
+      a.click();
+    } catch { /* downloads can be blocked in the app frame */ }
+    await navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined);
+  };
   const scopeName = { 1: 'Scope 1: direct emissions', 2: 'Scope 2: purchased electricity', 3: 'Scope 3: business travel' };
   return (
     <article className="report">
-      <h2>{r.close.name}{r.close.organisation ? ` · ${r.close.organisation}` : ''}</h2>
+      <div className="title-row">
+        <h2>{r.close.name}{r.close.organisation ? ` · ${r.close.organisation}` : ''}</h2>
+        <span className="grow" />
+        <Button onClick={download}>Export CSV</Button>
+        {copied && <span className="muted small">Also copied to your clipboard.</span>}
+      </div>
       <p className="muted small">{day(r.close.periodStart)} to {day(r.close.periodEnd)}. Accepted figures only. Emission factor set {r.close.factorSetVersion}.</p>
       <table className="ledger">
         <thead><tr><th>Source</th><th className="r">Activity</th><th className="r">t CO2e</th></tr></thead>
