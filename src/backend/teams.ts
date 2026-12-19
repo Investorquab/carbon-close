@@ -2,13 +2,13 @@ import api from '@forge/api';
 import type { Store, Team, TeamsPort } from '../domain/ports';
 
 const USER_TEAMS = `query carbonClose_userTeams($userId: ID!) {
-  atlassianUserInTeams(userId: $userId, first: 50) {
+  atlassianUserInTeams(userId: $userId, first: 25) {
     edges { node { __typename ... on AtlassianTeam { id displayName } } }
   }
 }`;
 
 const TEAM_MEMBERS = `query carbonClose_teamMembers($teamAri: ID!) {
-  atlassianTeamMembers(teamAri: $teamAri, first: 50) {
+  atlassianTeamMembers(teamAri: $teamAri, first: 25) {
     edges { node { __typename ... on AtlassianUser { accountId name } } }
   }
 }`;
