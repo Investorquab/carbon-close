@@ -55,6 +55,7 @@ export class TeamworkGraphTeams implements TeamsPort {
         }
       }
       const list = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name));
+      console.log(`Teamwork Graph: ${list.length} teams, ${list.reduce((n, t) => n + t.members.length, 0)} memberships`);
       if (!list.length) return { teams: [], source: 'none', note: 'Teamwork Graph found no teams around you. Create teams in Atlassian Home, or route each figure by hand.' };
       await this.store.set(cacheKey, { at: Date.now(), teams: list });
       return { teams: list, source: 'teamwork-graph' };

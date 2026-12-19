@@ -246,12 +246,18 @@ function Drawer({ fig, isLead, onClose, onChange }: { fig: FigureRow; isLead: bo
 // ---------------- by team ----------------
 
 function Teams({ view }: { view: CloseView }) {
+  const [src, setSrc] = useState<{ teams: { name: string }[]; source: string; note?: string } | null>(null);
+  useEffect(() => { call<typeof src>('teams').then(setSrc).catch(() => setSrc(null)); }, []);
   const groups = new Map<string, FigureRow[]>();
   for (const f of view.figures) {
     const k = f.teamName ?? 'Not routed';
     groups.set(k, [...(groups.get(k) ?? []), f]);
   }
   return (
+    <>
+    {src && (src.source === 'teamwork-graph'
+      ? <p className="muted small">Teams found through Teamwork Graph: {src.teams.length} teams around you ({src.teams.map((t) => t.name).slice(0, 6).join(', ')}{src.teams.length > 6 ? '…' : ''}).</p>
+      : <Banner kind="warning">{src.note ?? 'Teamwork Graph found no teams.'}</Banner>)}
     <table className="ledger">
       <thead><tr><th>Team</th><th>Owner</th><th className="r">Accepted</th><th className="r">Waiting</th><th className="r">Flagged</th><th className="r">Not in</th></tr></thead>
       <tbody>
@@ -267,6 +273,7 @@ function Teams({ view }: { view: CloseView }) {
         ))}
       </tbody>
     </table>
+    </>
   );
 }
 
