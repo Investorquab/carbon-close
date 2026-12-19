@@ -6,7 +6,11 @@ export interface Store {
   list<T>(prefix: string): Promise<T[]>;
 }
 
-export interface Team { id: string; name: string; members: { accountId: string; name: string }[] }
+export interface Team {
+  id: string; name: string; members: { accountId: string; name: string }[];
+  /** The signed-in user belongs to this team. */
+  mine?: boolean;
+}
 
 export interface TeamsPort {
   /** Teams visible to the current user. `source` says where they came from, for the UI. */

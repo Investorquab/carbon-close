@@ -154,3 +154,17 @@ describe('work item sync', () => {
     expect((await svc.getClose(v.close.id)).figures.filter((f) => f.syncError)).toHaveLength(1);
   });
 });
+
+describe('routing fallback', () => {
+  it('routes every line even when no team name matches', async () => {
+    const odd: Team[] = [
+      { id: 'a', name: 'Platform', members: [{ accountId: 'u1', name: 'One' }], mine: true },
+      { id: 'b', name: 'Design', members: [{ accountId: 'u2', name: 'Two' }] },
+    ];
+    const s2 = new CloseService(new MemoryStore(), { discover: async () => ({ teams: odd, source: 'teamwork-graph' }) }, null, { now: () => now }, new CounterIds());
+    const v = await s2.startClose({ name: 'FY', periodStart: '2026-01-01', periodEnd: '2026-12-31', dueDate: '2027-01-31', templateId: 'ghg-s12-travel' }, lead);
+    expect(v.figures.every((f) => f.teamId)).toBe(true);
+    expect(new Set(v.figures.map((f) => f.teamId)).size).toBe(2);
+    expect(v.figures.find((f) => f.label === 'Grid electricity')!.teamId).toBe('a');
+  });
+});

@@ -139,9 +139,19 @@ export class CloseService {
     };
     await this.store.set(k.close(close.id), close);
 
+    // Lines whose owner can't be guessed from team names go to teams with people in them,
+    // your own teams first, one team per kind of figure (workplace, operations, finance).
+    const pool = [...teams.filter((t) => t.mine && t.members.length), ...teams.filter((t) => !t.mine && t.members.length)];
+    const fallback = new Map<string, Team>();
+    const fallbackFor = (line: { ownerHints: string[] }) => {
+      const group = line.ownerHints[0] ?? '';
+      if (!fallback.has(group) && pool.length) fallback.set(group, pool[fallback.size % pool.length]!);
+      return fallback.get(group) ?? null;
+    };
     for (const line of template.lines) {
       const chosenId = input.routing?.[line.key];
-      const team: Team | null = (chosenId ? teams.find((t) => t.id === chosenId) : undefined) ?? suggestTeam(line, teams);
+      const suggested = suggestTeam(line, teams);
+      const team: Team | null = (chosenId ? teams.find((t) => t.id === chosenId) : undefined) ?? suggested ?? fallbackFor(line);
       const owner = team?.members[0];
       const factor = factorById(line.factorId);
       const site = opts.sample && line.site ? SAMPLE_SITES[line.site] ?? line.site : line.site;
@@ -167,7 +177,7 @@ export class CloseService {
       };
       await this.saveFigure(fig);
       await this.addLog(fig, actor, 'requested', `Requested ${unitLabel(line.requestedUnit)} for ${close.periodStart} to ${close.periodEnd}.`);
-      if (team) await this.addLog(fig, actor, 'routed', `Routed to ${team.name}${chosenId ? '' : ' (suggested from the team name)'}.`);
+      if (team) await this.addLog(fig, actor, 'routed', `Routed to ${team.name}${chosenId ? '' : suggested ? ' (matched from the team name in Teamwork Graph)' : ' (no team name matched; your own team in Teamwork Graph until you reroute it)'}.`);
     }
     return this.getClose(close.id);
   }

@@ -52,11 +52,12 @@ export class TeamworkGraphTeams implements TeamsPort {
       };
       // Hop 1: my teams. Hop 2: the other teams of my teammates (up to 10 people, in parallel).
       const mine = await addTeams(await teamsOf(this.accountId));
+      for (const t of mine) teams.get(t.id)!.mine = true;
       const people = [...new Set(mine.flatMap((t) => teams.get(t.id)!.members.map((m) => m.accountId)))].filter((a) => a !== this.accountId).slice(0, 10);
       const theirs = (await Promise.all(people.map((a) => teamsOf(a).catch(() => [])))).flat();
       await addTeams(theirs);
       const list = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name));
-      console.log(`Teamwork Graph: ${list.length} teams, ${list.reduce((n, t) => n + t.members.length, 0)} memberships`);
+      console.log(`Teamwork Graph: ${list.length} teams, ${list.reduce((n, t) => n + t.members.length, 0)} memberships. Teams: ${list.map((t) => t.name).join(', ')}`);
       if (!list.length) return { teams: [], source: 'none', note: 'Teamwork Graph found no teams around you. Create teams in Atlassian Home, or route each figure by hand.' };
       await this.store.set(cacheKey, { at: Date.now(), teams: list });
       return { teams: list, source: 'teamwork-graph' };
