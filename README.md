@@ -2,6 +2,8 @@
 
 **The year-end close for your carbon numbers, inside Jira.**
 
+▶ **[Watch the 2-minute demo](https://youtu.be/VSANB5OFWd4)** · **[Install it](https://investorquab.github.io/carbon-close/install/)** · [Try it in a minute](#try-it-in-a-minute)
+
 Every company that reports its emissions runs the same scramble each year: someone emails facilities for the electricity bills, operations for the diesel logs, finance for the travel report, then pastes it all into a spreadsheet that nobody can trace a year later. Carbon Close turns that scramble into a close, the way finance closes its books:
 
 - **Each figure is a Jira work item**, routed through **Teamwork Graph** to the team that owns it.
