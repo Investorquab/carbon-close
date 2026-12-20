@@ -13,6 +13,14 @@ Every company that reports its emissions runs the same scramble each year: someo
 
 Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), Apps for Business Teams.
 
+![The Carbon Close board in Jira: this year's emissions by scope, then every figure with its owning team, status, change on last year and footnoted tonnes](docs/images/board.png)
+
+| The owner answers in the work item | The Rovo agent explains a flag | The footnoted report, also in Confluence |
+|---|---|---|
+| ![Carbon Close panel on a Jira work item with a +340% flag and the owner's reason](docs/images/owner-panel.png) | ![Rovo's Carbon Close agent explaining why the Lagos diesel figure is flagged](docs/images/rovo.png) | ![The Carbon Close report macro on a Confluence page](docs/images/confluence.png) |
+
+_All screenshots are from a live Atlassian demo site running the sample year for a fictional company._
+
 ## Try it in a minute
 
 1. [Install Carbon Close](https://developer.atlassian.com/console/install/ac5aaba2-c097-4a5d-afd7-dc7374e2eefe?signature=AYABeN1tcpj4J%2Btyhy1798G0oR4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBYVa1ryogM6dM2yq8BFnzfwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDKh3LHdd%2F02rDfd9vQIBEIA7pP0bw%2BGWk3Ut1yN0hBeBo7iwendyA9HyVovajKd63jT3jwTjRzAas9cVLAU5tpVfMtXyaCvMk%2FyaZBkAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgG7ztgJHaw1ZCzzLZzE1jT6AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM5S%2FnECwv0Plc8v5LAgEQgDtLR%2Fa5nyFn9AqTgho1PqTcQtHHnpV7c8EaTx5uWpsaKPLZEYKRnZrbtk2r64HE%2BaCdvuOise%2FozQ92LAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZUNZCgb65UuJspc87NEh4EAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzsHFeElcMVtthPqv4CARCAO4BSXVR7FWwPul2Z5smwMPBKgRR6cvULTj6Qi51Fkabi%2BrQb3AZYoeu9ydaYK9E864%2BZa32oKAplWv9rAgAAAAAMAAAQAAAAAAAAAAAAAAAAAEyfBBhl5KWZjAOXSDJNVdT%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADIpwzLNiWKfXrCeAZulKLRCOoHR1jgIqtOjnDDe0cplr2VIPx8XlI1Uzj9H4nX%2BP2IJgyzjt%2B0tjoaTzxzr5jd0x70%3D&product=jira&product=confluence) on a Jira site (Confluence optional, for the report macro). Your site admin approves the install.
@@ -21,6 +29,20 @@ Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), Apps f
 4. Ask the **Carbon Close** agent in Rovo: *"What is still missing for Scope 1?"*
 5. Accept the figure, then open the **Report** tab: every number has a footnote.
 6. When you're done: **For judges → Remove this sample year** deletes the sample and its work items.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  Lead([Close lead]) -->|Start a year| Board[Jira page: board and report]
+  Board -->|one work item per figure| Jira[(Jira work items)]
+  TWG[(Teamwork Graph: teams and members)] -->|who owns it| Board
+  Jira --> Panel[Owner panel on the work item]
+  Panel -->|value, unit, evidence or reason| Engine{{Checks and calculation}}
+  Engine -->|flag or submit| Board
+  Rovo[Rovo agent and MCP tools] -->|explain, list missing, suggest| Engine
+  Board -->|accept| Report[Footnoted report: Jira, Confluence, CSV]
+```
 
 ## What it uses
 
@@ -82,6 +104,12 @@ static/app     Custom UI (React): board, issue panel, report, Confluence macro
 prompts        the Rovo agent prompt
 data/factors   the cited, versioned emission factors
 ```
+
+## More
+
+- [Security and correctness audit](audit.md)
+- [Privacy policy](PRIVACY.md)
+- Issues and support: [GitHub issues](https://github.com/Investorquab/carbon-close/issues)
 
 ## Licence
 
