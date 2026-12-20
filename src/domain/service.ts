@@ -284,6 +284,7 @@ export class CloseService {
 
   async submit(figureId: string, input: { value: number; unit: string; evidence: Evidence[]; note?: string }, actor: Actor): Promise<Figure> {
     const fig = await this.getFigure(figureId);
+    await this.requireOwnerOrLead(fig, actor);
     if (fig.status === 'accepted') throw new UserError('This figure is already accepted. Ask the lead to send it back first.');
     const factor = factorById(fig.factorId);
     const conv = toBase(input.value, input.unit, factor.unit);
@@ -307,6 +308,7 @@ export class CloseService {
 
   async explain(figureId: string, code: string, reason: string, actor: Actor): Promise<Figure> {
     const fig = await this.getFigure(figureId);
+    await this.requireOwnerOrLead(fig, actor);
     const flag = fig.flags.find((f) => f.code === code && !f.reason);
     if (!flag) throw new UserError('That flag is already answered.');
     if (reason.trim().length < 10) throw new UserError('Say a little more: the auditor will read this reason.');
@@ -489,6 +491,13 @@ export class CloseService {
   async listFeedback(): Promise<Feedback[]> { return this.store.list<Feedback>(k.feedbacks); }
 
   // ---------- internals ----------
+
+  /** The owner answers; the lead may answer on their behalf (it is logged under the lead's name). Sample figures are open to try. */
+  private async requireOwnerOrLead(fig: Figure, actor: Actor) {
+    if (fig.sample || !fig.ownerAccountId || fig.ownerAccountId === actor.accountId) return;
+    if (await this.isLead(fig.closeId, actor.accountId)) return;
+    throw new UserError(`Only ${fig.ownerName ?? 'the owner'} or the close lead can answer this figure.`);
+  }
 
   private async requireLead(closeId: string, actor: Actor) {
     const close = await this.store.get<Close>(k.close(closeId));

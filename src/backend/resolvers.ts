@@ -81,7 +81,7 @@ define('panel', async (p, { service, actor }, req) => {
     log: await service.log(fig.id),
     explain: await service.explainFigure(fig.id),
     isLead: view.close.leadAccountId === actor.accountId,
-    isOwner: !fig.ownerAccountId || fig.ownerAccountId === actor.accountId || fig.sample,
+    isOwner: !fig.ownerAccountId || fig.ownerAccountId === actor.accountId || fig.sample || view.close.leadAccountId === actor.accountId,
     me: actor,
   };
 });

@@ -168,3 +168,13 @@ describe('routing fallback', () => {
     expect(v.figures.find((f) => f.label === 'Grid electricity')!.teamId).toBe('a');
   });
 });
+
+describe('who can answer', () => {
+  it('refuses someone who is neither the owner nor the lead', async () => {
+    const v = await start();
+    const f = v.figures.find((x) => x.ownerAccountId)!;
+    const stranger = { accountId: 'u-x', name: 'Stranger' };
+    await expect(svc.submit(f.id, { value: 1, unit: f.requestedUnit, evidence: [{ name: 'a' }] }, stranger)).rejects.toThrow(/Only .* or the close lead/);
+    expect((await svc.submit(f.id, { value: 1, unit: f.requestedUnit, evidence: [{ name: 'a' }] }, lead)).submittedBy).toBe('Lead');
+  });
+});
