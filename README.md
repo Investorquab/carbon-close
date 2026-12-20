@@ -70,7 +70,7 @@ To use the MCP tools from an outside client, an admin turns on **Expose tools to
 
 ```bash
 npm install && npm --prefix static/app install
-npm run check          # typecheck, 24 tests, UI build
+npm run check          # typecheck, 25 tests, UI build
 MOCK_BRIDGE=1 npm --prefix static/app run build   # local preview with the real engine and fake Jira
 forge deploy -e development && forge install
 ```
